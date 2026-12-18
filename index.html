@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ICHIGO COFFEE — Aplikasi Kasir</title>
+  <style>
+    :root {
+      --canvas: #f7f7f5;
+      --surface: #ffffff;
+      --surface-muted: #f0f0ec;
+      --ink: #171715;
+      --ink-secondary: #5c5c56;
+      --border: #e4e4de;
+      --border-strong: #d4d4cd;
+      --accent: #2d5a3d;
+      --accent-hover: #234730;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+    nav { display: flex; gap: 20px; }
+    nav button {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 6px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    nav button.active { color: var(--ink); border-bottom-color: var(--accent); }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+    .hidden { display: none !important; }
+    .pos-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .pos-grid { grid-template-columns: 1fr; }
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { margin: 4px 0 0; font-size: 14px; color: var(--ink-secondary); }
+    .menu-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 14px;
+    }
+    .menu-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 140ms ease;
+    }
+    .menu-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .menu-card-btn {
+      background: none;
+      border: none;
+      padding: 16px;
+      text-align: left;
+      cursor: pointer;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      color: inherit;
+    }
+    .menu-card-btn:hover { background: #fafaf8; }
+    .menu-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-secondary); }
+    .menu-title { margin: 6px 0 0; font-size: 19px; font-weight: 700; color: var(--ink); }
+    .menu-desc { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--ink-secondary); }
+    .menu-footer {
+      padding-top: 12px;
+      border-top: 1px solid var(--surface-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .menu-price { font-size: 16px; font-weight: 700; }
+    .add-label { font-size: 12px; font-weight: 700; color: var(--accent); }
+    .qty-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #f2f7f4;
+      border-top: 1px solid var(--border);
+    }
+    .qty-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .qty-btn.plus { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel-head h2 { margin: 0; font-size: 18px; }
+    .panel-body { padding: 16px 20px; }
+    .cart-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--surface-muted);
+      font-size: 14px;
+    }
+    .cart-row:last-child { border-bottom: none; }
+    .cart-controls { display: flex; align-items: center; gap: 6px; }
+    .cart-controls button {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--canvas);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .input-group { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 6px; }
+    input[type="text"], input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      font-size: 14px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .total-row {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .total-val { font-size: 24px; font-weight: 700; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; margin-top: 14px; min-height: 46px; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:disabled { background: var(--border-strong); color: #63635e; cursor: not-allowed; }
+    .btn-outline { background: var(--surface); border-color: var(--border-strong); color: var(--ink); }
+    .btn-danger-text { background: none; border: none; color: var(--ink-secondary); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-danger-text:hover { color: var(--danger); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 16px 0 20px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; }
+    .kpi-label { font-size: 12px; color: var(--ink-secondary); }
+    .kpi-value { margin-top: 6px; font-size: 22px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--surface-muted); text-align: left; }
+    th { background: #fafaf8; font-size: 12px; color: var(--ink-secondary); font-weight: 600; }
+    td.num, th.num { text-align: right; }
+    .table-wrap { overflow-x: auto; }
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(23, 23, 21, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.16);
+    }
+    .modal h3 { margin: 0; font-size: 20px; }
+    .summary-box {
+      margin: 16px 0;
+      padding: 14px 16px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+    .pay-btn {
+      padding: 16px 12px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--surface);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .pay-btn.active { border-color: var(--accent); background: #f2f7f4; color: var(--accent); }
+    .quick-cash { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .quick-cash button {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--canvas);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .empty { padding: 40px 20px; text-align: center; color: var(--ink-secondary); font-size: 14px; }
+    .notice {
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #f2f7f4;
+      border: 1px solid #b7d4c0;
+      color: #1e462c;
+      font-size: 13px;
+    }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .modal-actions .btn-primary { margin-top: 0; flex: 1; }
+    .code-box {
+      background: #171715;
+      color: #f7f7f5;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">ICHIGO COFFEE</div>
+      <nav>
+        <button type="button" id="nav-kasir" class="active" onclick="switchTab('kasir')">Kasir</button>
+        <button type="button" id="nav-riwayat" onclick="switchTab('riwayat')">Riwayat</button>
+        <button type="button" id="nav-sheets" onclick="switchTab('sheets')">Google Sheets</button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="notice hidden"></div>
+
+    <section id="tab-kasir">
+      <div class="pos-grid">
+        <div>
+          <h1>Pilih Menu</h1>
+          <p class="subtitle">Tekan menu untuk menambahkan ke pesanan · 5 menu tersedia</p>
+          <div id="menu-grid" class="menu-grid"></div>
+        </div>
+
+        <aside class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Pesanan Saat Ini</h2>
+              <div id="cart-subtitle" class="subtitle mono">0 gelas</div>
+            </div>
+            <button type="button" id="btn-clear-cart" class="btn-danger-text hidden" onclick="clearCart()">Kosongkan</button>
+          </div>
+          <div class="panel-body">
+            <div id="cart-items"></div>
+            <div class="input-group">
+              <label for="order-note">Catatan / Nama Pelanggan (opsional)</label>
+              <input id="order-note" type="text" maxlength="120" placeholder="Less sugar, nama pembeli, meja..." />
+            </div>
+            <div class="total-row">
+              <span style="font-size:14px;color:var(--ink-secondary);font-weight:600">Total Sementara</span>
+              <span id="cart-total" class="total-val mono">Rp 0</span>
+            </div>
+            <button type="button" id="btn-pay" class="btn btn-primary" disabled onclick="openPaymentModal()">
+              Lanjut Pembayaran
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="tab-riwayat" class="hidden">
+      <div class="row-actions" style="justify-content:space-between">
+        <div>
+          <h1>Riwayat Transaksi</h1>
+          <p class="subtitle">Tersimpan di browser perangkat ini · dapat diunduh sebagai CSV untuk Google Sheets</p>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-outline" onclick="exportCsv()">Unduh CSV</button>
+          <button type="button" class="btn btn-outline" onclick="window.print()">Cetak</button>
+          <button type="button" class="btn-danger-text" onclick="openClearHistoryModal()">Hapus Riwayat</button>
+        </div>
+      </div>
+
+      <div id="history-kpis" class="kpi-grid"></div>
+
+      <div class="panel">
+        <div id="history-table-wrap" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <section id="tab-sheets" class="hidden">
+      <div style="max-width:700px">
+        <h1>Sambungkan Google Sheets (Opsional)</h1>
+        <p class="subtitle">File HTML ini tetap menyimpan transaksi secara lokal. Anda juga dapat menempel URL Google Apps Script Web App agar setiap transaksi otomatis masuk ke Google Sheets.</p>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel-body">
+            <label for="webhook-url">URL Google Apps Script Web App</label>
+            <input id="webhook-url" type="url" placeholder="https://script.google.com/macros/s/....../exec" />
+            <div class="row-actions" style="margin-top:12px">
+              <button type="button" class="btn btn-primary" style="width:auto;margin-top:0" onclick="saveWebhook()">Simpan URL</button>
+              <button type="button" class="btn btn-outline" onclick="clearWebhook()">Hapus URL</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel-head"><h2>Contoh Kode Google Apps Script</h2></div>
+          <div class="panel-body">
+            <p class="subtitle" style="margin-bottom:10px">Di Google Sheets, buka <strong>Ekstensi &gt; Apps Script</strong>, tempel kode berikut, lalu pilih <strong>Deploy &gt; Web app</strong> (Akses: Siapa saja):</p>
+            <pre class="code-box mono">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  var d = JSON.parse(e.postData.contents);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['ID Transaksi','Tanggal','Waktu','Item Pesanan','Total Gelas','Kuroi','Setuang Creamy','Signature','Matcha Latte','Kumo Matcha','Total (Rp)','Metode Bayar','Catatan']);
+  }
+  sheet.appendRow([d.id, d.date, d.time, d.itemsSummary, d.totalCups, d.quantities.kuroi, d.quantities.setuangCreamy, d.quantities.signature, d.quantities.matchaLatte, d.quantities.kumoMatcha, d.totalAmount, d.paymentMethod, d.note]);
+  return ContentService.createTextOutput('OK');
+}</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="payment-modal" class="backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>Pilih Pembayaran</h3>
+      <p class="subtitle">Pilih QRIS atau Cash untuk menyelesaikan transaksi</p>
+      <div id="payment-summary" class="summary-box"></div>
+      <div class="pay-grid">
+        <button type="button" id="pay-qris" class="pay-btn" onclick="selectPayment('QRIS')">QRIS</button>
+        <button type="button" id="pay-cash" class="pay-btn" onclick="selectPayment('Cash')">Cash</button>
+      </div>
+      <div id="cash-helper" class="hidden">
+        <label for="cash-input">Uang Diterima (opsional)</label>
+        <div class="quick-cash">
+          <button type="button" onclick="setQuickCash('exact')">Pas</button>
+          <button type="button" onclick="setQuickCash(15000)">15rb</button>
+          <button type="button" onclick="setQuickCash(20000)">20rb</button>
+          <button type="button" onclick="setQuickCash(50000)">50rb</button>
+          <button type="button" onclick="setQuickCash(100000)">100rb</button>
+        </div>
+        <input id="cash-input" type="text" inputmode="numeric" placeholder="Contoh: 50000" oninput="updateChangePreview()" />
+        <div id="change-preview" style="margin-top:8px;display:flex;justify-content:space-between;font-size:14px"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closePaymentModal()">Batal</button>
+        <button type="button" id="btn-confirm-pay" class="btn btn-primary" disabled onclick="confirmTransaction()">Pilih QRIS / Cash</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receipt-modal" class="backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div style="text-align:center">
+        <h3 style="color:var(--accent)">Transaksi Tercatat</h3>
+        <div id="receipt-meta" class="subtitle mono"></div>
+      </div>
+      <div id="receipt-body" class="summary-box"></div>
+      <button type="button" class="btn btn-primary" onclick="closeReceiptModal()">Pesanan Baru</button>
+    </div>
+  </div>
+
+  <div id="clear-modal" class="backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <h3>Hapus semua riwayat lokal?</h3>
+      <p class="subtitle">Semua catatan transaksi yang tersimpan di browser ini akan dihapus permanen.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeClearHistoryModal()">Batal</button>
+        <button type="button" class="btn btn-primary" style="background:var(--danger)" onclick="confirmClearHistory()">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MENU = [{"id":"kuroi","orderNumber":"01","name":"Kuroi","category":"Kopi","description":"Perpaduan espresso gelap dengan karakter black sesame lembut","price":10000,"available":true},{"id":"setuang-creamy","orderNumber":"02","name":"Setuang Creamy","category":"Kopi","description":"Kopi susu dingin bertekstur halus dan creamy seimbang","price":12000,"available":true},{"id":"signature","orderNumber":"03","name":"Signature","category":"Kopi","description":"House espresso khas dengan susu segar dan sentuhan gula aren","price":14000,"available":true},{"id":"matcha-latte","orderNumber":"04","name":"Matcha Latte","category":"Matcha","description":"Ceremonial matcha segar berlapis susu dingin pilihan","price":13000,"available":true},{"id":"kumo-matcha","orderNumber":"05","name":"Kumo Matcha","category":"Matcha","description":"Matcha pekat dengan lapisan cream foam ringan seperti awan","price":15000,"available":true}];
+    const TX_KEY = 'ichigo_coffee_transactions_v1';
+    const WEBHOOK_KEY = 'ichigo_coffee_webhook_v1';
+    let cart = {};
+    let selectedMethod = null;
+    let transactions = loadTransactions();
+
+    function esc(v) {
+      return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function rp(n) {
+      return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    }
+    function loadTransactions() {
+      try {
+        const raw = localStorage.getItem(TX_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+    function saveTransactions() {
+      try { localStorage.setItem(TX_KEY, JSON.stringify(transactions)); } catch (e) {}
+    }
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+    function switchTab(tab) {
+      ['kasir','riwayat','sheets'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'riwayat') renderHistory();
+      if (tab === 'sheets') document.getElementById('webhook-url').value = localStorage.getItem(WEBHOOK_KEY) || '';
+    }
+    function addItem(id) {
+      cart[id] = (cart[id] || 0) + 1;
+      renderKasir();
+    }
+    function updateQty(id, delta) {
+      const next = (cart[id] || 0) + delta;
+      if (next <= 0) delete cart[id]; else cart[id] = next;
+      renderKasir();
+    }
+    function clearCart() {
+      cart = {};
+      document.getElementById('order-note').value = '';
+      renderKasir();
+    }
+    function getTotals() {
+      let cups = 0, total = 0;
+      const lines = [];
+      MENU.forEach(m => {
+        const q = cart[m.id] || 0;
+        if (q > 0) {
+          cups += q;
+          total += q * m.price;
+          lines.push({ menu: m, qty: q, subtotal: q * m.price });
+        }
+      });
+      return { cups, total, lines };
+    }
+    function renderKasir() {
+      const grid = document.getElementById('menu-grid');
+      grid.innerHTML = MENU.map(m => {
+        const q = cart[m.id] || 0;
+        return '<div class="menu-card ' + (q > 0 ? 'selected' : '') + '">' +
+          '<button type="button" class="menu-card-btn" onclick="addItem(\'' + m.id + '\')">' +
+            '<div>' +
+              '<div class="menu-meta"><span class="mono">' + esc(m.orderNumber) + '. ' + esc(m.category) + '</span>' +
+              (q > 0 ? '<span class="mono" style="color:var(--accent);font-weight:700">' + q + ' gelas</span>' : '') + '</div>' +
+              '<div class="menu-title">' + esc(m.name) + '</div>' +
+              '<div class="menu-desc">' + esc(m.description) + '</div>' +
+            '</div>' +
+            '<div class="menu-footer"><span class="menu-price mono">' + rp(m.price) + '</span><span class="add-label">+ Tambah</span></div>' +
+          '</button>' +
+          (q > 0 ? '<div class="qty-bar">' +
+            '<button type="button" class="qty-btn" onclick="updateQty(\'' + m.id + '\', -1)">−</button>' +
+            '<span class="mono" style="font-weight:700;font-size:14px">' + q + ' × ' + rp(m.price) + '</span>' +
+            '<button type="button" class="qty-btn plus" onclick="updateQty(\'' + m.id + '\', 1)">+</button>' +
+          '</div>' : '') +
+        '</div>';
+      }).join('');
+
+      const { cups, total, lines } = getTotals();
+      document.getElementById('cart-subtitle').textContent = cups + ' gelas';
+      document.getElementById('cart-total').textContent = rp(total);
+      document.getElementById('btn-pay').disabled = lines.length === 0;
+      document.getElementById('btn-clear-cart').classList.toggle('hidden', lines.length === 0);
+
+      const cartEl = document.getElementById('cart-items');
+      if (lines.length === 0) {
+        cartEl.innerHTML = '<div class="empty">Belum ada pesanan.<br/>Tekan menu di samping untuk mulai menghitung.</div>';
+      } else {
+        cartEl.innerHTML = lines.map(l =>
+          '<div class="cart-row">' +
+            '<div style="flex:1;min-width:0"><div style="font-weight:600">' + esc(l.menu.name) + '</div><div class="mono" style="font-size:12px;color:var(--ink-secondary)">' + rp(l.menu.price) + '</div></div>' +
+            '<div class="cart-controls">' +
+              '<button type="button" onclick="updateQty(\'' + l.menu.id + '\', -1)">−</button>' +
+              '<span class="mono" style="min-width:20px;text-align:center;font-weight:700">' + l.qty + '</span>' +
+              '<button type="button" onclick="updateQty(\'' + l.menu.id + '\', 1)">+</button>' +
+            '</div>' +
+            '<div class="mono" style="min-width:86px;text-align:right;font-weight:700">' + rp(l.subtotal) + '</div>' +
+          '</div>'
+        ).join('');
+      }
+    }
+    function openPaymentModal() {
+      const { total, lines } = getTotals();
+      if (lines.length === 0) return;
+      selectedMethod = null;
+      document.getElementById('pay-qris').classList.remove('active');
+      document.getElementById('pay-cash').classList.remove('active');
+      document.getElementById('cash-helper').classList.add('hidden');
+      document.getElementById('cash-input').value = '';
+      document.getElementById('change-preview').innerHTML = '';
+      const btn = document.getElementById('btn-confirm-pay');
+      btn.disabled = true;
+      btn.textContent = 'Pilih QRIS / Cash';
+      const note = document.getElementById('order-note').value.trim();
+      document.getElementById('payment-summary').innerHTML =
+        lines.map(l => '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span><strong class="mono">' + l.qty + '×</strong> ' + esc(l.menu.name) + '</span><span class="mono">' + rp(l.subtotal) + '</span></div>').join('') +
+        (note ? '<div style="font-size:12px;color:var(--ink-secondary);margin-top:6px">Catatan: ' + esc(note) + '</div>' : '') +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)"><strong>Total Pembelian</strong><strong class="mono" style="font-size:22px">' + rp(total) + '</strong></div>';
+      document.getElementById('payment-modal').classList.remove('hidden');
+    }
+    function closePaymentModal() { document.getElementById('payment-modal').classList.add('hidden'); }
+    function selectPayment(method) {
+      selectedMethod = method;
+      document.getElementById('pay-qris').classList.toggle('active', method === 'QRIS');
+      document.getElementById('pay-cash').classList.toggle('active', method === 'Cash');
+      document.getElementById('cash-helper').classList.toggle('hidden', method !== 'Cash');
+      const btn = document.getElementById('btn-confirm-pay');
+      btn.disabled = false;
+      btn.textContent = 'Bayar (' + method + ') & Catat';
+    }
+    function setQuickCash(val) {
+      const { total } = getTotals();
+      document.getElementById('cash-input').value = val === 'exact' ? String(total) : String(val);
+      updateChangePreview();
+    }
+    function updateChangePreview() {
+      const { total } = getTotals();
+      const paid = Number(document.getElementById('cash-input').value.replace(/[^\d]/g, '')) || 0;
+      const el = document.getElementById('change-preview');
+      if (!paid) { el.innerHTML = ''; return; }
+      const diff = paid - total;
+      el.innerHTML = '<span style="color:var(--ink-secondary)">' + (diff >= 0 ? 'Kembalian' : 'Uang Kurang') + '</span>' +
+        '<strong class="mono" style="color:' + (diff >= 0 ? 'var(--accent)' : 'var(--danger)') + '">' + rp(Math.abs(diff)) + '</strong>';
+    }
+    function pad(n) { return String(n).padStart(2, '0'); }
+    async function confirmTransaction() {
+      if (!selectedMethod) return;
+      const { cups, total, lines } = getTotals();
+      const now = new Date();
+      const date = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+      const time = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+      const id = 'TRX-' + String(now.getFullYear()).slice(-2) + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + '-' + Math.random().toString(36).slice(2,5).toUpperCase();
+      const note = document.getElementById('order-note').value.trim();
+      const paidRaw = Number(document.getElementById('cash-input').value.replace(/[^\d]/g, '')) || 0;
+      const tx = {
+        id, date, time,
+        itemsSummary: lines.map(l => l.qty + 'x ' + l.menu.name).join(', '),
+        totalCups: cups,
+        quantities: {
+          kuroi: cart['kuroi'] || 0,
+          setuangCreamy: cart['setuang-creamy'] || 0,
+          signature: cart['signature'] || 0,
+          matchaLatte: cart['matcha-latte'] || 0,
+          kumoMatcha: cart['kumo-matcha'] || 0
+        },
+        totalAmount: total,
+        paymentMethod: selectedMethod,
+        note
+      };
+      transactions.unshift(tx);
+      saveTransactions();
+
+      const webhook = (localStorage.getItem(WEBHOOK_KEY) || '').trim();
+      let sentSheet = false;
+      if (webhook) {
+        try {
+          await fetch(webhook, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tx) });
+          sentSheet = true;
+        } catch (e) {}
+      }
+
+      closePaymentModal();
+      clearCart();
+
+      document.getElementById('receipt-meta').textContent = tx.id + ' · ' + tx.time;
+      let cashRows = '';
+      if (selectedMethod === 'Cash' && paidRaw > 0) {
+        cashRows = '<div style="display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"><span>Uang Diterima</span><span class="mono">' + rp(paidRaw) + '</span></div>' +
+          '<div style="display:flex;justify-content:space-between;margin-top:4px"><span>Kembalian</span><strong class="mono" style="color:var(--accent)">' + rp(Math.max(0, paidRaw - total)) + '</strong></div>';
+      }
+      document.getElementById('receipt-body').innerHTML =
+        '<div style="text-align:center;padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--border)">' +
+          '<div style="font-size:12px;color:var(--ink-secondary)">Total Pembelian</div>' +
+          '<div class="mono" style="font-size:28px;font-weight:700;margin-top:4px">' + rp(tx.totalAmount) + '</div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:space-between;gap:12px;margin-bottom:6px"><span style="color:var(--ink-secondary)">Pesanan</span><span style="text-align:right;font-weight:600">' + esc(tx.itemsSummary) + '</span></div>' +
+        '<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="color:var(--ink-secondary)">Jumlah Gelas</span><span class="mono">' + tx.totalCups + ' gelas</span></div>' +
+        '<div style="display:flex;justify-content:space-between"><span style="color:var(--ink-secondary)">Pembayaran</span><strong style="color:var(--accent)">' + esc(tx.paymentMethod) + '</strong></div>' +
+        cashRows +
+        (tx.note ? '<div style="display:flex;justify-content:space-between;margin-top:6px"><span style="color:var(--ink-secondary)">Catatan</span><span>' + esc(tx.note) + '</span></div>' : '') +
+        (sentSheet ? '<div style="margin-top:10px;font-size:12px;color:var(--accent);text-align:center">Terkirim ke Google Sheets</div>' : '');
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+    function closeReceiptModal() { document.getElementById('receipt-modal').classList.add('hidden'); }
+    function renderHistory() {
+      const revenue = transactions.reduce((s, t) => s + t.totalAmount, 0);
+      const cups = transactions.reduce((s, t) => s + t.totalCups, 0);
+      const qrisCount = transactions.filter(t => t.paymentMethod === 'QRIS').length;
+      const cashCount = transactions.filter(t => t.paymentMethod === 'Cash').length;
+      document.getElementById('history-kpis').innerHTML =
+        '<div class="kpi"><div class="kpi-label">Total Omzet</div><div class="kpi-value mono">' + rp(revenue) + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Total Transaksi</div><div class="kpi-value mono">' + transactions.length + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Gelas Terjual</div><div class="kpi-value mono">' + cups + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">QRIS / Cash</div><div class="kpi-value mono">' + qrisCount + ' / ' + cashCount + '</div></div>';
+      const wrap = document.getElementById('history-table-wrap');
+      if (transactions.length === 0) {
+        wrap.innerHTML = '<div class="empty">Belum ada transaksi tercatat.</div>';
+        return;
+      }
+      wrap.innerHTML = '<table><thead><tr><th>Waktu</th><th>ID</th><th>Item Pesanan</th><th class="num">Gelas</th><th>Metode</th><th class="num">Total</th><th>Catatan</th></tr></thead><tbody>' +
+        transactions.map(t => '<tr><td class="mono">' + esc(t.date + ' ' + t.time) + '</td><td class="mono">' + esc(t.id) + '</td><td>' + esc(t.itemsSummary) + '</td><td class="num mono">' + t.totalCups + '</td><td>' + esc(t.paymentMethod) + '</td><td class="num mono"><strong>' + rp(t.totalAmount) + '</strong></td><td>' + esc(t.note || '-') + '</td></tr>').join('') +
+      '</tbody></table>';
+    }
+    function exportCsv() {
+      const e = v => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const headers = ['ID Transaksi','Tanggal','Waktu','Item Pesanan','Total Gelas','Kuroi','Setuang Creamy','Signature','Matcha Latte','Kumo Matcha','Total (Rp)','Metode Bayar','Catatan'];
+      const rows = transactions.map(t => [t.id,t.date,t.time,t.itemsSummary,t.totalCups,t.quantities.kuroi,t.quantities.setuangCreamy,t.quantities.signature,t.quantities.matchaLatte,t.quantities.kumoMatcha,t.totalAmount,t.paymentMethod,t.note].map(e).join(','));
+      const blob = new Blob([[headers.join(',')].concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ichigo-coffee-transaksi.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+    function openClearHistoryModal() { document.getElementById('clear-modal').classList.remove('hidden'); }
+    function closeClearHistoryModal() { document.getElementById('clear-modal').classList.add('hidden'); }
+    function confirmClearHistory() {
+      transactions = [];
+      saveTransactions();
+      closeClearHistoryModal();
+      renderHistory();
+      showToast('Riwayat transaksi lokal telah dihapus.');
+    }
+    function saveWebhook() {
+      const val = document.getElementById('webhook-url').value.trim();
+      localStorage.setItem(WEBHOOK_KEY, val);
+      showToast(val ? 'URL Google Apps Script tersimpan.' : 'URL dikosongkan.');
+    }
+    function clearWebhook() {
+      localStorage.removeItem(WEBHOOK_KEY);
+      document.getElementById('webhook-url').value = '';
+      showToast('URL Google Apps Script dihapus.');
+    }
+    renderKasir();
+  </script>
+</body>
+</html>
